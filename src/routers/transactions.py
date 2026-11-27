@@ -109,7 +109,7 @@ def trigger_autonomous_market_bot():
 
             execute_sql(
                 cur,
-                "INSERT INTO inventory_items (item_id, owner_id, mint_serial, temper_tier, bonus_power, stack_size, is_escrowed) VALUES (?, ?, ?, 0, 0, 1, 1);",
+                "INSERT INTO inventory_items (item_id, owner_id, mint_serial, temper_tier, bonus_power, stack_size, is_escrowed) VALUES (?, ?, ?, 0, 0, 1, TRUE);",
                 (chosen_item, chosen_seller, serial),
             )
             inst_id = getattr(cur, "lastrowid", None)

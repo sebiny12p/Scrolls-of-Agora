@@ -35,7 +35,7 @@ def run_dupe_race_condition_attack(
             cur,
             """
             INSERT INTO inventory_items (item_id, owner_id, mint_serial, temper_tier, bonus_power, stack_size, current_durability, is_escrowed)
-            VALUES (5014, 1003, ?, 5, 500, 1, 100, 1);
+            VALUES (5014, 1003, ?, 5, 500, 1, 100, TRUE);
             """,
             (serial_code,),
         )
@@ -99,10 +99,10 @@ def run_dupe_race_condition_attack(
         with get_db_cursor() as cur:
             execute_sql(cur, "SELECT status FROM auction_listings WHERE listing_id = ?;", (target_listing_id,))
             row = cur.fetchone()
-            final_status = row["status"] if hasattr(row, "keys") and "status" in row.keys() else row[0]
-            execute_sql(cur, "SELECT COUNT(*) FROM ledger_transactions WHERE listing_id = ?;", (target_listing_id,))
+            final_status = row["status"] if isinstance(row, dict) else row[0]
+            execute_sql(cur, "SELECT COUNT(*) AS cnt FROM ledger_transactions WHERE listing_id = ?;", (target_listing_id,))
             row = cur.fetchone()
-            ledger_count = row["COUNT(*)"] if hasattr(row, "keys") and "COUNT(*)" in row.keys() else row[0]
+            ledger_count = row["cnt"] if isinstance(row, dict) else row[0]
 
         return {
             "mode": "PESSIMISTIC_FOR_UPDATE",
@@ -129,48 +129,38 @@ def run_dupe_race_condition_attack(
             barrier.wait()
             t_req = time.perf_counter()
 
+            saw_active = False
             try:
                 with get_db_cursor(immediate=False) as cur:
                     # 1. Unprotected read without row-level exclusive lock
                     execute_sql(cur, "SELECT status, buyout_price FROM auction_listings WHERE listing_id = ?;", (target_listing_id,))
                     row = cur.fetchone()
-                    status = row["status"] if hasattr(row, "keys") and "status" in row.keys() else (row[0] if row else "NOT_FOUND")
+                    status = row["status"] if isinstance(row, dict) else (row[0] if row else "NOT_FOUND")
 
                     lat_ms = round((time.perf_counter() - t_req) * 1000, 2)
 
                     if status == "ACTIVE":
+                        saw_active = True
                         # Race window hit: Thread observed ACTIVE state simultaneously with other threads
-                        try:
-                            execute_sql(cur, "UPDATE players SET gold_balance = gold_balance - 5000 WHERE player_id = ?;", (buyer_id,))
-                            execute_sql(cur, "UPDATE auction_listings SET status = 'SOLD', high_bidder_id = ? WHERE listing_id = ?;", (buyer_id, target_listing_id))
-                            now_str = utc_now().strftime("%Y-%m-%d %H:%M:%S")
-                            execute_sql(cur, """
-                                INSERT INTO ledger_transactions (
-                                    listing_id, instance_id, seller_id, buyer_id,
-                                    gross_price, market_tax_burned, seller_net_payout, settlement_type, executed_at
-                                ) VALUES (?, ?, 1003, ?, 5000, 250, 4750, 'INSTANT_BUYOUT', ?);
-                            """, (target_listing_id, instance_id, buyer_id, now_str))
-                            return {
-                                "thread_id": thread_idx + 1,
-                                "buyer_id": buyer_id,
-                                "stale_read": True,
-                                "committed": True,
-                                "success": True,
-                                "code": "RACE_WINNER",
-                                "latency_ms": lat_ms,
-                                "message": f"First thread to commit buyout for {serial_code}",
-                            }
-                        except Exception as write_err:
-                            return {
-                                "thread_id": thread_idx + 1,
-                                "buyer_id": buyer_id,
-                                "stale_read": True,
-                                "committed": False,
-                                "success": False,
-                                "code": "RACE_COLLISION",
-                                "latency_ms": lat_ms,
-                                "message": f"Concurrent read 'ACTIVE'; write collided on contention/constraint: {type(write_err).__name__}",
-                            }
+                        execute_sql(cur, "UPDATE players SET gold_balance = gold_balance - 5000 WHERE player_id = ?;", (buyer_id,))
+                        execute_sql(cur, "UPDATE auction_listings SET status = 'SOLD', high_bidder_id = ? WHERE listing_id = ?;", (buyer_id, target_listing_id))
+                        now_str = utc_now().strftime("%Y-%m-%d %H:%M:%S")
+                        execute_sql(cur, """
+                            INSERT INTO ledger_transactions (
+                                listing_id, instance_id, seller_id, buyer_id,
+                                gross_price, market_tax_burned, seller_net_payout, settlement_type, executed_at
+                            ) VALUES (?, ?, 1003, ?, 5000, 250, 4750, 'INSTANT_BUYOUT', ?);
+                        """, (target_listing_id, instance_id, buyer_id, now_str))
+                        return {
+                            "thread_id": thread_idx + 1,
+                            "buyer_id": buyer_id,
+                            "stale_read": True,
+                            "committed": True,
+                            "success": True,
+                            "code": "RACE_WINNER",
+                            "latency_ms": lat_ms,
+                            "message": f"First thread to commit buyout for {serial_code}",
+                        }
                     else:
                         return {
                             "thread_id": thread_idx + 1,
@@ -184,6 +174,17 @@ def run_dupe_race_condition_attack(
                         }
             except Exception as conn_err:
                 lat_ms = round((time.perf_counter() - t_req) * 1000, 2)
+                if saw_active:
+                    return {
+                        "thread_id": thread_idx + 1,
+                        "buyer_id": buyer_id,
+                        "stale_read": True,
+                        "committed": False,
+                        "success": False,
+                        "code": "RACE_COLLISION",
+                        "latency_ms": lat_ms,
+                        "message": f"Concurrent read 'ACTIVE'; write collided on contention/constraint: {type(conn_err).__name__}",
+                    }
                 return {
                     "thread_id": thread_idx + 1,
                     "buyer_id": buyer_id,

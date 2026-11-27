@@ -209,7 +209,7 @@ def get_rmt_laundering_graph() -> Dict[str, Any]:
                 item_name, base_vendor_value, gross_price, realm_name,
                 1 AS hop_depth,
                 sender_name || ' -> ' || recipient_name AS trail_path,
-                ',' || sender_id || ',' || recipient_id || ',' AS visited_nodes
+                ',' || CAST(sender_id AS TEXT) || ',' || CAST(recipient_id AS TEXT) || ',' AS visited_nodes
             FROM rmt_wash_edges
 
             UNION ALL
@@ -220,11 +220,11 @@ def get_rmt_laundering_graph() -> Dict[str, Any]:
                 e.item_name, e.base_vendor_value, e.gross_price, e.realm_name,
                 c.hop_depth + 1,
                 c.trail_path || ' -> ' || e.recipient_name,
-                c.visited_nodes || e.recipient_id || ','
+                c.visited_nodes || CAST(e.recipient_id AS TEXT) || ','
             FROM rmt_wash_edges e
             JOIN laundering_chain c ON e.sender_id = c.recipient_id
             WHERE c.hop_depth < 5
-              AND instr(c.visited_nodes, ',' || e.recipient_id || ',') = 0
+              AND instr(c.visited_nodes, ',' || CAST(e.recipient_id AS TEXT) || ',') = 0
         )
         SELECT 
             tx_id, sender_id, sender_name, recipient_id, recipient_name, recipient_banned,

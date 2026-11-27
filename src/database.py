@@ -102,6 +102,9 @@ def adapt_sql(sql: str) -> str:
         sql = re.sub(r"'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|\?", replace_param, sql)
         sql = sql.replace("GROUP_CONCAT(", "STRING_AGG(")
         sql = sql.replace("datetime('now')", "CURRENT_TIMESTAMP")
+        sql = re.sub(r"\b(is_banned|is_escrowed|is_read|is_collected)\s*=\s*0\b", r"\1 = FALSE", sql)
+        sql = re.sub(r"\b(is_banned|is_escrowed|is_read|is_collected)\s*=\s*1\b", r"\1 = TRUE", sql)
+        sql = re.sub(r"\binstr\s*\(", "STRPOS(", sql, flags=re.IGNORECASE)
     else:
         # SQLite adjustments if coming from standard SQL
         if "STRING_AGG(" in sql:

@@ -49,7 +49,7 @@ def get_market_state(player_id: int = 1005, realm_id: int = 0) -> Dict[str, Any]
                 bidder.username AS high_bidder_name,
                 r.realm_name, r.province, r.tax_rate_bps,
                 tg.guild_name AS kiosk_guild_name,
-                GROUP_CONCAT(e.enchant_name || ' (+' || e.bonus_value || ' ' || e.stat_type || ')', ' | ') AS enchants,
+                GROUP_CONCAT(e.enchant_name || ' (+' || CAST(e.bonus_value AS TEXT) || ' ' || e.stat_type || ')', ' | ') AS enchants,
                 (
                     SELECT MAX(al2.buyout_price)
                     FROM auction_listings al2
@@ -77,7 +77,9 @@ def get_market_state(player_id: int = 1005, realm_id: int = 0) -> Dict[str, Any]
             LEFT JOIN item_instance_enchantments iie ON iie.instance_id = ii.instance_id
             LEFT JOIN enchantments e ON e.enchant_id = iie.enchant_id
             WHERE al.status = 'ACTIVE' {realm_filter_sql}
-            GROUP BY al.listing_id
+            GROUP BY
+                al.listing_id, ii.instance_id, it.item_id, es.item_id, cs.item_id,
+                seller.player_id, bidder.player_id, r.realm_id, tg.guild_id
             ORDER BY al.listing_id DESC;
         """, params)
         listings = rows_to_dicts(cur.fetchall())
@@ -101,7 +103,7 @@ def get_market_state(player_id: int = 1005, realm_id: int = 0) -> Dict[str, Any]
                 es.equip_slot, (COALESCE(es.attack_power, 0) + ii.bonus_power) AS attack_power,
                 (COALESCE(es.armor_rating, 0) + ii.bonus_power) AS armor_rating, es.socket_count,
                 cs.effect_type, cs.effect_potency,
-                GROUP_CONCAT(e.enchant_name || ' (+' || e.bonus_value || ' ' || e.stat_type || ')', ' | ') AS enchants
+                GROUP_CONCAT(e.enchant_name || ' (+' || CAST(e.bonus_value AS TEXT) || ' ' || e.stat_type || ')', ' | ') AS enchants
             FROM inventory_items ii
             JOIN item_templates it ON it.item_id = ii.item_id
             LEFT JOIN equipment_specs es ON es.item_id = it.item_id
@@ -109,7 +111,7 @@ def get_market_state(player_id: int = 1005, realm_id: int = 0) -> Dict[str, Any]
             LEFT JOIN item_instance_enchantments iie ON iie.instance_id = ii.instance_id
             LEFT JOIN enchantments e ON e.enchant_id = iie.enchant_id
             WHERE ii.owner_id = ?
-            GROUP BY ii.instance_id
+            GROUP BY ii.instance_id, it.item_id, es.item_id, cs.item_id
             ORDER BY ii.is_escrowed ASC, it.base_vendor_value DESC;
         """, (player_id,))
         inventory = rows_to_dicts(cur.fetchall())

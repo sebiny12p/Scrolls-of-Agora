@@ -491,8 +491,9 @@ def trigger_weekly_kiosk_flip() -> Dict[str, Any]:
         for r in all_realms:
             rid = r["realm_id"]
             # Ensure competitive sealed bid exists per hub before resolving
-            execute_sql(cur, "SELECT COUNT(*) FROM kiosk_bids WHERE realm_id = ? AND status = 'SEALED';", (rid,))
-            count_sealed = cur.fetchone()[0]
+            execute_sql(cur, "SELECT COUNT(*) AS cnt FROM kiosk_bids WHERE realm_id = ? AND status = 'SEALED';", (rid,))
+            s_row = cur.fetchone()
+            count_sealed = (s_row["cnt"] if isinstance(s_row, dict) else s_row[0]) if s_row else 0
             if count_sealed == 0:
                 ai_guild = random.choice([1, 2, 3, 4, 5])
                 ai_bid = random.randint(450000, 1250000)
