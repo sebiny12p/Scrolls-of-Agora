@@ -103,7 +103,7 @@ INSERT INTO inventory_items (instance_id, item_id, owner_id, mint_serial, temper
     (9012, 5007, 1001, 'AGORA-CLY-0012-WAYRST', 0,   0,  1, 100, TRUE),  -- Wayrest
     -- Active Player Bag Items (Aurelius_Goldhand 1005 & Kaelen 1001) ready for Arcane Tempering & Listing!
     (9013, 5005, 1005, 'AGORA-DSC-0013-BAG001', 0,   0,  1, 135, FALSE),
-    (9014, 5006, 1005, 'AGORA-RNG-0014-BAG002', 0,   0,  1,  80, FALSE),
+    (9014, 5004, 1005, 'AGORA-CWN-0014-BAG002', 1,  75,  1, 100, FALSE),
     (9015, 5007, 1005, 'AGORA-CLY-0015-BAG003', 0,   0,  1, 100, FALSE),
     (9016, 5014, 1005, 'AGORA-ESC-0016-CHIM00', 2, 200,  1, 100, FALSE),
     (9017, 5002, 1005, 'AGORA-AEG-0017-TRIBNL', 1,  90,  1, 140, FALSE),

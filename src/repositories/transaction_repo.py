@@ -634,9 +634,9 @@ def degrade_equipment_durability(player_id: int, amount: int = 15) -> Dict[str, 
     with get_db_cursor(immediate=True) as cur:
         execute_sql(cur, """
             UPDATE inventory_items
-            SET current_durability = MAX(0, current_durability - ?)
+            SET current_durability = CASE WHEN current_durability > ? THEN current_durability - ? ELSE 0 END
             WHERE owner_id = ? AND is_escrowed = 0;
-        """, (amount, player_id))
+        """, (amount, amount, player_id))
         affected = cur.rowcount if hasattr(cur, "rowcount") else 1
 
     return {
