@@ -1,5 +1,9 @@
 # Scrolls of Agora
 
+[![PostgreSQL 17 & Concurrency Suite](https://github.com/sebiny12p/Scrolls-of-Agora/actions/workflows/ci.yml/badge.svg)](https://github.com/sebiny12p/Scrolls-of-Agora/actions/workflows/ci.yml)
+![Database](https://img.shields.io/badge/PostgreSQL-17-336791?logo=postgresql&logoColor=white)
+![Backend](https://img.shields.io/badge/FastAPI-Python_3.12-009688?logo=fastapi&logoColor=white)
+
 **High-Throughput Partitioned Virtual Market Engine, Concurrency Control & Double-Entry Auditing in PostgreSQL / SQLite**  
 *Systems Engineering Portfolio & Relational Database Systems Project.*  
 *Developer:* [Sebastian Paris (@sebiny12p)](https://github.com/sebiny12p)

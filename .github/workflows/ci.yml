@@ -1,0 +1,66 @@
+name: PostgreSQL 17 & Concurrency Suite
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  postgresql-17-concurrency:
+    name: PostgreSQL 17 · 100-Thread Anti-Dupe & Ledger Invariance
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: agora
+          POSTGRES_PASSWORD: ScrollsOfAgora!2026
+          POSTGRES_DB: scrolls_of_agora
+        ports:
+          - 5435:5432
+        options: >-
+          --health-cmd "pg_isready -U agora -d scrolls_of_agora"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FastAPI & psycopg Connection Pool
+        run: |
+          python -m pip install --upgrade pip
+          pip install fastapi pydantic "psycopg[binary]" psycopg_pool uvicorn
+
+      - name: Run 21-Check Suite Against Live PostgreSQL 17
+        env:
+          AGORA_PG_DSN: postgresql://agora:ScrollsOfAgora!2026@127.0.0.1:5435/scrolls_of_agora
+          AGORA_ENABLE_SCHEDULER: "0"
+        run: |
+          python -c "import src.database as db; assert db.ACTIVE_BACKEND == 'POSTGRESQL', db.ACTIVE_BACKEND; print('Active Backend:', db.ACTIVE_BACKEND)"
+          python test_engine.py
+
+  sqlite-wal-parity:
+    name: SQLite 3 WAL · Dual-Engine Dialect Parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Dependencies
+        run: pip install fastapi pydantic uvicorn
+
+      - name: Run 21-Check Suite Against SQLite 3 WAL
+        env:
+          AGORA_ENABLE_SCHEDULER: "0"
+        run: python test_engine.py
