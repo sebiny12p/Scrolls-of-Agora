@@ -12,7 +12,7 @@ import random
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 
 from src.config import (
     FORGE_FEE_GOLD,
